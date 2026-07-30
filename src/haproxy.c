@@ -3110,6 +3110,24 @@ void run_poll_loop()
 	_HA_ATOMIC_AND(&th_ctx->flags, ~TH_FL_IN_LOOP);
 }
 
+#if defined(USE_THREAD) && (defined(__linux__) || defined(__APPLE__))
+static void set_thread_name(void)
+{
+	char name[16];
+
+	snprintf(name, sizeof(name), "haproxy-%u", tid + 1);
+#if defined(__APPLE__)
+	pthread_setname_np(name);
+#else
+	pthread_setname_np(pthread_self(), name);
+#endif
+}
+#else
+static inline void set_thread_name(void)
+{
+}
+#endif
+
 void *run_thread_poll_loop(void *data)
 {
 	struct per_thread_alloc_fct  *ptaf;
@@ -3121,6 +3139,7 @@ void *run_thread_poll_loop(void *data)
 	__decl_thread(static pthread_cond_t  init_cond  = PTHREAD_COND_INITIALIZER);
 
 	ha_set_thread(data);
+	set_thread_name();
 	set_thread_cpu_affinity();
 	clock_set_local_source();
 	ha_random_seed_thread();
